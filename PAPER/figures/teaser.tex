@@ -1,0 +1,27 @@
+% Equal-trace example in (a): variances (1,1) and (1.75,0.25).
+\begin{tikzpicture}[x=1cm,y=1cm,font=\footnotesize,>=Stealth,
+  title/.style={anchor=west,font=\sffamily\bfseries\footnotesize},
+  risk/.style={draw=teal!75!black,fill=teal!12,thick}]
+\node[title] at (0,0) {(a) Exploration at an action near a hazard};
+\foreach \x/\a/\b/\lab in {1.2/.48/.48/Isotropic,3.9/.24/.24/Low noise,6.6/.635/.24/Allocated} {
+  \begin{scope}[shift={(\x,-.8)}]
+    \fill[red!8] (-1,.34) rectangle (1,.57);
+    \draw[red!55!black] (-1,.34)--(1,.34);
+    \draw[risk] (0,0) ellipse [x radius=\a,y radius=\b];
+    \fill (0,0) circle (.035);
+    \node at (0,-.68) {\lab};
+  \end{scope}
+}
+\node[title] at (0,-2.0) {(b) Pull terminal sensitivity back through the flow};
+\node (inj) at (1,-2.65) {noise site $x_k$};
+\node (last) at (3.9,-2.65) {latent $x_K$};
+\node (act) at (6.75,-2.65) {action $a$};
+\draw[->] (inj)--node[above, font=\scriptsize]{suffix} (last);
+\draw[->] (last)--node[above, font=\scriptsize]{squash} (act);
+\draw[->,teal!75!black] (act.south) -- ++(0,-.36) -| (inj.south);
+\node[fill=white,font=\scriptsize] at (3.9,-3.16) {discrete adjoint};
+\node[title] at (0,-3.65) {(c) One geometry for sampling and drift updates};
+\node at (2,-4.15) {sample with $D_k^\star$};
+\node at (5.8,-4.15) {weight updates by $(D_k^\star)^{-1}$};
+\node at (3.9,-4.62) {$v_{\rm ref}=0$ (online)\quad or\quad $v_{\rm ref}=v_{\rm pre}$ (adaptation)};
+\end{tikzpicture}
