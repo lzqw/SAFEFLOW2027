@@ -1,0 +1,129 @@
+\section{Risk-Aware Allocation of Exploration}
+\label{sec:allocation}
+
+Before addressing multi-step flow transport in Section~IV, we establish our directional allocation principle directly in action space. Specifically, given local risk sensitivities at an action, we ask how to distribute a fixed randomness budget $B > 0$ so that the resulting covariance simultaneously governs exploratory sampling and the dual precision metric for drift updates.
+
+\subsection{Local Directional Asymmetry and Risk Gram Matrix}
+\label{subsec:risk_gram}
+
+Let $\mathcal{U}_a \subset \mathbb{R}^{d_a}$ be an open convex neighborhood containing the closed action hypercube $\overline{\mathcal{A}} = [-1, 1]^{d_a}$. Suppose safety exposure is characterized by $J \in \mathbb{N}$ ($J \ge 1$) risk margin functions $\{h_j: \mathcal{S} \times \mathcal{U}_a \to \mathbb{R}\}_{j=1}^{J}$, where $h_j(s, \cdot) \in C^2(\mathcal{U}_a)$ is twice continuously differentiable for every fixed $s \in \mathcal{S}$, and larger values indicate higher violation risk (with $h_j(s, a) > 0$ exceeding a tolerated risk threshold). For each risk channel $j \in \{1, \dots, J\}$, let $g_j(s, a) := \nabla_a h_j(s, a) \in \mathbb{R}^{d_a}$ denote the action-space risk gradient and $\nabla_a^2 h_j(s, a) \in \mathbb{S}^{d_a}$ its Hessian matrix.
+
+Consider first a single risk margin $h(s, a)$ ($J = 1$) at a state--action pair $(s, a) \in \mathcal{S} \times \mathcal{A}$ with nonzero gradient $g := \nabla_a h(s, a) \neq 0$. Let $n := g / \|g\|_2 \in \mathbb{R}^{d_a}$ denote the unit risk-normal vector, and define the complementary orthogonal projection matrices $P_N := n n^\top \in \mathbb{S}_{+}^{d_a}$ and $P_T := I_{d_a} - n n^\top \in \mathbb{S}_{+}^{d_a}$ onto the risk-normal line and the $(d_a - 1)$-dimensional risk-neutral (tangent) subspace, respectively. Any local perturbation $\delta a \in \mathbb{R}^{d_a}$ decomposes uniquely as $\delta a = \delta a_N + \delta a_T$, where $\delta a_N := P_N \delta a = \xi_N n$ (with signed normal coordinate $\xi_N := n^\top \delta a \in \mathbb{R}$) and $\delta a_T := P_T \delta a$. The following result formalizes why exploration along $P_N$ and $P_T$ incurs qualitatively different local safety costs \cite{directional_constraints_saferl,liu_atacom,shapo}.
+
+\begin{proposition}[First-Order Normal vs.\ Second-Order Tangential Sensitivity]
+\label{prop:local_asymmetry}
+Fix $(s, a) \in \mathcal{S} \times \mathcal{A}$ with $g = \nabla_a h(s, a) \neq 0$, and suppose the induced spectral norm of the Hessian satisfies $\sup_{\tilde{a} \in \mathcal{U}_a} \|\nabla_a^2 h(s, \tilde{a})\|_2 \le L_h < \infty$. For any perturbation $\delta a = \xi_N n + \delta a_T$ such that $a + \delta a_N \in \mathcal{U}_a$ and $a + \delta a_T \in \mathcal{U}_a$, we have
+\begin{equation}
+\label{eq:prop_asym}
+\begin{aligned}
+    \big|h(s, a + \delta a_N) - h(s, a) - \|g\|_2 \xi_N\big| &\le \frac{L_h}{2} \xi_N^2, \\
+    \big|h(s, a + \delta a_T) - h(s, a)\big| &\le \frac{L_h}{2} \|\delta a_T\|_2^2.
+\end{aligned}
+\end{equation}
+\end{proposition}
+
+\begin{IEEEproof}
+By Taylor's theorem with integral remainder on the convex domain $\mathcal{U}_a$, for any displacement $u \in \mathbb{R}^{d_a}$ with $a + u \in \mathcal{U}_a$, $h(s, a + u) - h(s, a) = g^\top u + \int_0^1 (1 - \vartheta) u^\top \nabla_a^2 h(s, a + \vartheta u) u\,\mathrm{d}\vartheta$. Setting $u = \delta a_N = \xi_N n$ gives $g^\top \delta a_N = \|g\|_2 \xi_N$, whereas setting $u = \delta a_T = (I_{d_a} - n n^\top)\delta a$ annihilates the first-order term $g^\top \delta a_T = 0$. Bounding the integral remainder via $\|\nabla_a^2 h\|_2 \le L_h$ and $\int_0^1 (1 - \vartheta)\,\mathrm{d}\vartheta = 1/2$ yields~\eqref{eq:prop_asym}.
+\end{IEEEproof}
+
+Proposition~\ref{prop:local_asymmetry} indicates that normal perturbations drive first-order margin degradation, whereas tangential perturbations affect risk only at second order while preserving degrees of freedom for alternative task trajectories. To extend this characterization across $J \ge 1$ potentially simultaneous constraints, let $\xi \in \mathbb{R}^{d_a}$ be a zero-mean random action perturbation ($\mathbb{E}[\xi] = 0$) with covariance $D := \mathbb{E}[\xi \xi^\top] \in \mathbb{S}_{++}^{d_a}$. Given non-negative channel weights $\{w_j\}_{j=1}^{J} \subset \mathbb{R}_{\ge 0}$, the weighted sum of first-order risk variances across all channels admits the exact trace representation
+\begin{equation}
+\label{eq:gram_trace}
+\begin{aligned}
+    \sum_{j=1}^{J} w_j \operatorname{Var}\!\big(g_j(s, a)^\top \xi\big)
+    &= \sum_{j=1}^{J} w_j g_j(s, a)^\top D g_j(s, a) \\
+    &= \operatorname{tr}\!\big(G_a(s, a) D\big),
+\end{aligned}
+\end{equation}
+where $\operatorname{Var}(\cdot)$ denotes scalar variance, $\operatorname{tr}(\cdot)$ denotes matrix trace, and $G_a(s, a) \in \mathbb{S}_{+}^{d_a}$ is the action-space \emph{risk Gram matrix}:
+\begin{equation}
+\label{eq:action_gram}
+    G_a(s, a) := \sum_{j=1}^{J} w_j g_j(s, a) g_j(s, a)^\top.
+\end{equation}
+Formulating sensitivity through $G_a(s, a)$ unifies single- and multi-constraint geometry: when $J = 1$ with $g_1 \neq 0$, $G_a(s, a) = w_1 \|g_1\|_2^2 P_N$ reduces to a rank-one normal outer product; when multiple hazards are active simultaneously—such as opposing boundaries $g_2 = -g_1$ in a narrow passage—outer products accumulate sensitivity constructively rather than canceling as a linear sum $w_1 g_1 + w_2 g_2$ would. Moreover, its nullspace $\ker\big(G_a(s, a)\big) := \{u \in \mathbb{R}^{d_a} : G_a(s, a) u = 0\} = \bigcap_{j: w_j > 0} \{u \in \mathbb{R}^{d_a} : g_j(s, a)^\top u = 0\}$ captures all directions that are simultaneously first-order neutral to every active risk channel.
+
+\subsection{Fixed-Budget Risk-Regularized Entropy Allocation}
+\label{subsec:budget_alloc}
+
+Recall from Section~\ref{subsec:flow_prelim} that the unstructured isotropic baseline $D_0 = \nu_0 I_{d_a}$ distributes a fixed variance trace budget $B = d_a \nu_0 > 0$ uniformly across coordinates. For a centered Gaussian perturbation $\xi \sim \mathcal{N}(0, D)$ with $D \in \mathbb{S}_{++}^{d_a}$, its differential entropy satisfies $\mathcal{H}\big(\mathcal{N}(0, D)\big) = \frac{1}{2}\log\det D + \frac{d_a}{2}\log(2\pi e)$. To trade off local randomness retention against weighted first-order risk fluctuation under the \emph{same} total variance budget $B$, we define for any general sensitivity Gram matrix $G \in \mathbb{S}_{+}^{d_a}$ the risk-regularized allocation operator $\mathcal{D}_\eta: \mathbb{S}_{+}^{d_a} \to \mathbb{S}_{++}^{d_a}$:
+\begin{equation}
+\label{eq:alloc_opt}
+\begin{aligned}
+    D^\star = \mathcal{D}_\eta(G) := \underset{D \in \mathbb{S}^{d_a}}{\arg\max} \quad & \frac{1}{2}\log\det D - \frac{\eta}{2}\operatorname{tr}(G D) \\
+    \text{s.t.} \quad & D \succeq \nu_{\min} I_{d_a}, \quad \operatorname{tr}(D) = B,
+\end{aligned}
+\end{equation}
+where $\eta \ge 0$ weights first-order risk suppression relative to local entropy, and $\nu_{\min} := \rho_{\min} \nu_0$ sets a variance floor via a ratio $\rho_{\min} \in (0, 1)$ (so $0 < \nu_{\min} < \nu_0$). Beyond maintaining strict positive definiteness, $\nu_{\min}$ caps the maximum eigenvalue of the inverse precision matrix $(D^\star)^{-1}$ at $\nu_{\min}^{-1} = (\rho_{\min} \nu_0)^{-1}$, preventing ill-conditioned regularization stiffness when the policy must adjust its drift near hazards.
+
+Let $G = U \operatorname{diag}(\sigma_1, \dots, \sigma_{d_a}) U^\top$ be an eigenvalue decomposition of $G \in \mathbb{S}_{+}^{d_a}$, where $U = [u_1, \dots, u_{d_a}] \in \mathbb{R}^{d_a \times d_a}$ is an orthogonal eigenvector matrix ($U^\top U = I_{d_a}$) and $\sigma_1 \ge \sigma_2 \ge \dots \ge \sigma_{d_a} \ge 0$ are the ordered eigenvalues. Because $D_0 = \nu_0 I_{d_a} \succ \nu_{\min} I_{d_a}$ is a strictly feasible interior point and $D \mapsto \frac{1}{2}\log\det D - \frac{\eta}{2}\operatorname{tr}(GD)$ is strictly concave on $\mathbb{S}_{++}^{d_a}$, problem~\eqref{eq:alloc_opt} admits a unique global maximizer that diagonalizes simultaneously with $G$:
+\begin{equation}
+\label{eq:spectral_sol}
+\begin{aligned}
+    D^\star &= U \operatorname{diag}\!\big(\nu_1^\star, \dots, \nu_{d_a}^\star\big) U^\top, \\
+    \nu_i^\star &= \max\!\left\{\nu_{\min},\; \frac{1}{\mu^\star + \eta \sigma_i}\right\}, \quad i = 1, \dots, d_a,
+\end{aligned}
+\end{equation}
+where the scalar Lagrange multiplier $\mu^\star \in (-\eta \sigma_{d_a},\; \nu_{\min}^{-1} - \eta \sigma_{d_a})$ is uniquely determined by the strictly decreasing scalar trace equation $\sum_{i=1}^{d_a} \max\big\{\nu_{\min}, (\mu^\star + \eta \sigma_i)^{-1}\big\} = B$.
+
+In the single-channel case ($J = 1$, or whenever $\operatorname{rank}(G) \le 1$ so that $G = \sigma_1 n n^\top$ with unit normal $n$ and $\sigma_2 = \dots = \sigma_{d_a} = 0$), solving the quadratic trace relation with effective risk intensity $\tilde{\gamma} := \eta \sigma_1 \ge 0$ yields a singularity-free closed-form expression $D^\star = \nu_N^\star P_N + \nu_T^\star P_T$ requiring no numerical root finding:
+\begin{equation}
+\label{eq:rank1_closed_form}
+\begin{aligned}
+    \Delta_\gamma &:= (d_a - \tilde{\gamma}B)^2
+        + 4(d_a - 1)\tilde{\gamma}B, \\
+    q^\star &:= \frac{2B}{d_a + \tilde{\gamma}B + \sqrt{\Delta_\gamma}}, \\
+    \nu_N^\star &= \max\!\left\{\nu_{\min}, q^\star\right\}, \qquad
+    \nu_T^\star = \frac{B - \nu_N^\star}{d_a - 1}.
+\end{aligned}
+\end{equation}
+As $\tilde{\gamma} \to 0$,~\eqref{eq:rank1_closed_form} recovers the isotropic baseline $\nu_N^\star = \nu_T^\star = \nu_0$ smoothly without $0/0$ division; for $\tilde{\gamma} > 0$, normal variance contracts ($\nu_N^\star < \nu_0$) while the spared variance budget is redistributed uniformly across the $d_a - 1$ tangential dimensions ($\nu_T^\star > \nu_0$).
+
+\subsection{Coupled Exploration Compensation and Drift Geometry}
+\label{subsec:dual_properties}
+
+Note that under a fixed trace $\operatorname{tr}(D) = B$, the unconstrained differential entropy $\frac{1}{2}\log\det D$ is uniquely maximized by the isotropic matrix $D_0 = \nu_0 I_{d_a}$. Consequently, $D^\star = \mathcal{D}_\eta(G)$ does not increase total unconstrained entropy over $D_0$; rather, it sacrifices entropy selectively along risk-sensitive axes to reduce weighted first-order risk while reallocating freedom to risk-neutral directions. Crucially, when $(D^\star)^{-1}$ is also employed as a precision metric to weight drift adjustments \cite{embedding_safety_trust_region,cspo}, this reallocation induces a coupled geometric effect summarized below.
+
+\begin{theorem}[Properties of Risk-Regularized Budget Allocation]
+\label{thm:allocation_properties}
+Let $G \in \mathbb{S}_{+}^{d_a}$ have rank $r := \operatorname{rank}(G) \in \{0, 1, \dots, d_a\}$, ordered eigenvalues $\sigma_1 \ge \dots \ge \sigma_{d_a} \ge 0$, and optimal allocation $D^\star = \mathcal{D}_\eta(G)$ in~\eqref{eq:spectral_sol} with $B > 0$, $\nu_0 = B / d_a$, $\nu_{\min} = \rho_{\min} \nu_0$ ($\rho_{\min} \in (0, 1)$), and $\eta \ge 0$. Relative to the equal-budget isotropic baseline $D_0 = \nu_0 I_{d_a}$, the following properties hold:
+\begin{enumerate}
+    \item \emph{Monotone Variance Ordering and Weighted Risk Reduction:} Allocated variances satisfy $\nu_1^\star \le \nu_2^\star \le \dots \le \nu_{d_a}^\star$, and total weighted first-order risk satisfies
+    \begin{equation}
+    \label{eq:thm_risk_drop}
+        \operatorname{tr}(G D^\star) \le \operatorname{tr}(G D_0) = \nu_0 \operatorname{tr}(G).
+    \end{equation}
+    Moreover, whenever $\eta > 0$ and $G \neq c I_{d_a}$ for all $c \ge 0$, strict inequality $\operatorname{tr}(G D^\star) < \operatorname{tr}(G D_0)$ holds.
+    \item \emph{Risk-Nullspace Exploration Compensation:} Suppose $\eta > 0$ and $0 < r < d_a$, so $\ker(G) = \operatorname{span}\{u_{r+1}, \dots, u_{d_a}\}$ is nontrivial. Then $\mu^\star$ satisfies $\frac{d_a - r}{B - r\nu_{\min}} \le \mu^\star < \nu_0^{-1}$, and every unit vector $u_T \in \ker(G)$ ($\|u_T\|_2 = 1$) receives strictly amplified variance:
+    \begin{equation}
+    \label{eq:thm_null_comp}
+        u_T^\top D^\star u_T = \nu_T^\star := (\mu^\star)^{-1} > \nu_0 = u_T^\top D_0 u_T.
+    \end{equation}
+    \item \emph{Dual Drift-Adjustment Resistance Reduction:} Under the same condition $\eta > 0$ and $0 < r < d_a$, the inverse precision metric $(D^\star)^{-1}$ assigns strictly higher penalty along the principal risk axis ($u_1^\top (D^\star)^{-1} u_1 = (\nu_1^\star)^{-1} > \nu_0^{-1}$, upper-bounded by $\nu_{\min}^{-1}$) while strictly lowering quadratic adjustment cost for every nonzero vector $\delta v_T \in \ker(G) \setminus \{0\}$:
+    \begingroup
+    \footnotesize
+    \begin{equation}
+    \label{eq:thm_dual_cost}
+        \delta v_T^\top (D^\star)^{-1} \delta v_T = \mu^\star \|\delta v_T\|_2^2 < \nu_0^{-1} \|\delta v_T\|_2^2 = \delta v_T^\top D_0^{-1} \delta v_T.
+    \end{equation}
+    \endgroup
+\end{enumerate}
+\end{theorem}
+
+\begin{IEEEproof}
+In the eigenbasis $U$ of $G$, writing $\widetilde{D} = U^\top D U$ preserves feasibility ($\widetilde{D} \succeq \nu_{\min} I_{d_a}$, $\operatorname{tr}(\widetilde{D}) = B$) and $\operatorname{tr}(G D) = \sum_{i=1}^{d_a} \sigma_i \widetilde{D}_{ii}$, while Hadamard's determinant inequality gives $\log\det \widetilde{D} \le \sum_{i=1}^{d_a} \log \widetilde{D}_{ii}$ with equality if and only if $\widetilde{D}$ is diagonal. Solving the resulting separable strictly convex KKT system yields~\eqref{eq:spectral_sol}, where $\nu_{d_a}^\star > \nu_{\min}$ (otherwise $\sum_i \nu_i^\star = d_a \nu_{\min} < B$) confines $\mu^\star$ to $(-\eta\sigma_{d_a}, \nu_{\min}^{-1} - \eta\sigma_{d_a})$.
+For 1), $\sigma_1 \ge \dots \ge \sigma_{d_a}$ implies $\nu_1^\star \le \dots \le \nu_{d_a}^\star$. Optimality of $D^\star$ against feasible $D_0$ implies $\eta[\operatorname{tr}(G D_0) - \operatorname{tr}(G D^\star)] \ge \log\det D_0 - \log\det D^\star \ge 0$, proving~\eqref{eq:thm_risk_drop}. If $\eta > 0$ and $G \neq c I_{d_a}$, $D_0$ violates the interior KKT stationarity condition, so $D^\star \neq D_0$, making $\log\det D_0 > \log\det D^\star$ and hence $\operatorname{tr}(G D^\star) < \operatorname{tr}(G D_0)$ strict.
+For 2) and 3), $0 < r < d_a$ implies $\sigma_1 \ge \dots \ge \sigma_r > 0 = \sigma_{r+1} = \dots = \sigma_{d_a}$, so $\mu^\star \in (0, \nu_{\min}^{-1})$ and $\nu_i^\star = (\mu^\star)^{-1} =: \nu_T^\star$ for all $i > r$. For every $i \le r$, $\eta\sigma_i > 0$ and $\nu_{\min} < \nu_T^\star$ give $\nu_{\min} \le \nu_i^\star < \nu_T^\star$. Summing $B = \sum_{i=1}^{r} \nu_i^\star + (d_a - r)\nu_T^\star$ yields $(d_a - r)\nu_T^\star + r\nu_{\min} \le B < d_a \nu_T^\star$, establishing $\nu_0 < \nu_T^\star \le \frac{B - r\nu_{\min}}{d_a - r}$, $\nu_1^\star < \nu_0$, and~\eqref{eq:thm_null_comp}--\eqref{eq:thm_dual_cost}.
+\end{IEEEproof}
+
+Theorem~\ref{thm:allocation_properties} establishes the central geometric mechanism of SAFEFLOW-EA: under a fixed exploration budget, the pair $\big(D^\star, (D^\star)^{-1}\big)$ not only reduces weighted first-order hazard exposure without collapsing nullspace exploration, but also lowers the regularization resistance for adapting policy drift along risk-neutral subspaces.
+
+
+
+
+
+
+
+
+
+
+
