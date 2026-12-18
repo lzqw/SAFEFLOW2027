@@ -1,0 +1,117 @@
+\appendices
+\section{Mathematical Proofs}
+\label{app:proofs}
+
+\subsection{Proof of Proposition~\ref{prop:local_asymmetry}}
+\label{app:proof_prop1}
+
+For fixed $s \in \mathcal{S}$ and any displacement $u \in \mathbb{R}^{d_a}$ keeping $a + u \in \mathcal{U}_a$, convexity of $\mathcal{U}_a$ and Taylor's theorem with integral remainder yield
+\begin{align}
+    h(s, a + u) - h(s, a)
+    &= g^\top u + \int_{0}^{1} (1 - \vartheta)\, u^\top \nabla_a^2 h(s, a + \vartheta u)\, u \,\mathrm{d}\vartheta. \label{eq:app_taylor}
+\end{align}
+Evaluating~\eqref{eq:app_taylor} at $u = \delta a_N = \xi_N n$ (using $\|n\|_2 = 1$ and $g^\top n = \|g\|_2$) gives
+\begin{align}
+    \big|h(s, a + \delta a_N) - h(s, a) - \|g\|_2 \xi_N\big|
+    &= \left|\int_{0}^{1} (1 - \vartheta)\, \xi_N^2 \, n^\top \nabla_a^2 h(s, a + \vartheta \xi_N n)\, n \,\mathrm{d}\vartheta\right| \nonumber \\
+    &\le \int_{0}^{1} (1 - \vartheta)\, \big\|\nabla_a^2 h(s, a + \vartheta \xi_N n)\big\|_2 \|n\|_2^2 \xi_N^2 \,\mathrm{d}\vartheta \nonumber \\
+    &\le L_h \xi_N^2 \int_{0}^{1} (1 - \vartheta)\,\mathrm{d}\vartheta = \frac{L_h}{2} \xi_N^2.
+\end{align}
+Evaluating~\eqref{eq:app_taylor} at $u = \delta a_T = (I_{d_a} - n n^\top)\delta a$ annihilates the linear term:
+\begin{align}
+    g^\top \delta a_T
+    &= g^\top \delta a - (g^\top n)(n^\top \delta a) = g^\top \delta a - \|g\|_2 \frac{g^\top \delta a}{\|g\|_2} = 0, \\
+    \big|h(s, a + \delta a_T) - h(s, a)\big|
+    &\le \int_{0}^{1} (1 - \vartheta)\, \big\|\nabla_a^2 h(s, a + \vartheta \delta a_T)\big\|_2 \|\delta a_T\|_2^2 \,\mathrm{d}\vartheta \le \frac{L_h}{2} \|\delta a_T\|_2^2.
+\end{align}
+This establishes~\eqref{eq:prop_asym}. \hfill $\blacksquare$
+
+\subsection{Proof of Theorem~\ref{thm:allocation_properties}}
+\label{app:proof_thm1}
+
+With $G = U \Sigma U^\top$ ($\Sigma = \operatorname{diag}(\sigma_1, \dots, \sigma_{d_a})$, $U^\top U = I_{d_a}$), set $\widetilde{D} := U^\top D U$ and $\widetilde{D}_{\mathrm{diag}} := \operatorname{diag}(\widetilde{D}_{11}, \dots, \widetilde{D}_{d_a d_a})$. Both satisfy $\widetilde{D} \succeq \nu_{\min} I_{d_a}$ and $\operatorname{tr}(\widetilde{D}) = B$, and Hadamard's determinant inequality implies
+\begin{align}
+    \frac{1}{2}\log\det D - \frac{\eta}{2}\operatorname{tr}(G D)
+    &= \frac{1}{2}\log\det \widetilde{D} - \frac{\eta}{2}\sum_{i=1}^{d_a} \sigma_i \widetilde{D}_{ii} \nonumber \\
+    &\le \frac{1}{2}\sum_{i=1}^{d_a} \log \widetilde{D}_{ii} - \frac{\eta}{2}\sum_{i=1}^{d_a} \sigma_i \widetilde{D}_{ii}
+    = \frac{1}{2}\log\det \widetilde{D}_{\mathrm{diag}} - \frac{\eta}{2}\operatorname{tr}(\Sigma \widetilde{D}_{\mathrm{diag}}),
+\end{align}
+with equality if and only if $\widetilde{D}$ is diagonal. Writing $\widetilde{D}^\star = \operatorname{diag}(\nu_1^\star, \dots, \nu_{d_a}^\star)$ with KKT multipliers $\mu^\star \in \mathbb{R}$ for $\frac{1}{2}(\sum_{i=1}^{d_a} \nu_i - B) = 0$ and $\omega_i^\star \ge 0$ for $\frac{1}{2}(\nu_{\min} - \nu_i) \le 0$ gives
+\begin{align}
+    -\frac{1}{\nu_i^\star} + \eta\sigma_i + \mu^\star - \omega_i^\star &= 0, \quad \nu_i^\star \ge \nu_{\min}, \quad \omega_i^\star \ge 0, \quad \omega_i^\star(\nu_i^\star - \nu_{\min}) = 0, \quad \sum_{i=1}^{d_a} \nu_i^\star = B. \label{eq:app_kkt_sys}
+\end{align}
+Because $d_a \nu_{\min} < B$, $\nu_{d_a}^\star > \nu_{\min}$ and $\omega_{d_a}^\star = 0$, confining $\mu^\star = (\nu_{d_a}^\star)^{-1} - \eta\sigma_{d_a} \in (-\eta\sigma_{d_a}, \nu_{\min}^{-1} - \eta\sigma_{d_a})$ and yielding~\eqref{eq:spectral_sol}. When $\operatorname{rank}(G) \le 1$ ($\tilde{\gamma} = \eta\sigma_1 \ge 0$, $\sigma_{i>1} = 0$), $\mu^\star = (\nu_T^\star)^{-1} = \frac{d_a - 1}{B - \nu_N^\star}$, and the unconstrained interior root $q^\star$ of $q^{-1} = \mu^\star + \tilde{\gamma}$ satisfies
+\begin{align}
+    \frac{1}{q^\star} - \frac{d_a - 1}{B - q^\star} = \tilde{\gamma}
+    &\iff \tilde{\gamma}(q^\star)^2 - (d_a + \tilde{\gamma}B)q^\star + B = 0 \nonumber \\
+    &\implies q^\star = \frac{(d_a + \tilde{\gamma}B) - \sqrt{(d_a - \tilde{\gamma}B)^2 + 4(d_a - 1)\tilde{\gamma}B}}{2\tilde{\gamma}}
+    = \frac{2B}{d_a + \tilde{\gamma}B + \sqrt{\Delta_\gamma}},
+\end{align}
+which with the floor $\nu_N^\star = \max\{\nu_{\min}, q^\star\}$ recovers~\eqref{eq:rank1_closed_form}.
+
+For Claim 1), $\sigma_1 \ge \dots \ge \sigma_{d_a}$ gives $\nu_1^\star \le \dots \le \nu_{d_a}^\star$, and optimality of $D^\star$ against feasible $D_0 = \nu_0 I_{d_a}$ (the unique maximizer of $\log\det D$ at $\operatorname{tr}(D) = B$) yields
+\begin{align}
+    \frac{1}{2}\log\det D^\star - \frac{\eta}{2}\operatorname{tr}(G D^\star)
+    &\ge \frac{1}{2}\log\det D_0 - \frac{\eta}{2}\operatorname{tr}(G D_0) \nonumber \\
+    \implies \eta\big[\operatorname{tr}(G D_0) - \operatorname{tr}(G D^\star)\big]
+    &\ge \log\det D_0 - \log\det D^\star \ge 0,
+\end{align}
+proving~\eqref{eq:thm_risk_drop}, with strict inequality when $\eta > 0$ and $G \neq c I_{d_a}$ since $D_0$ violates~\eqref{eq:app_kkt_sys} ($D^\star \neq D_0 \implies \log\det D_0 > \log\det D^\star$).
+
+For Claims 2) and 3), $\eta > 0$ and $0 < r < d_a$ imply $\sigma_r > 0 = \sigma_{r+1} = \dots = \sigma_{d_a}$, so $\nu_{i > r}^\star = (\mu^\star)^{-1} = \nu_T^\star$ and $\nu_{\min} \le \nu_{i \le r}^\star < \nu_T^\star$. Summing the trace budget yields
+\begin{align}
+    r\nu_{\min} + (d_a - r)\nu_T^\star
+    &\le \sum_{i=1}^{r} \nu_i^\star + (d_a - r)\nu_T^\star = B < r\nu_T^\star + (d_a - r)\nu_T^\star = d_a \nu_T^\star \nonumber \\
+    \implies \nu_0 = \frac{B}{d_a} < \nu_T^\star \le \frac{B - r\nu_{\min}}{d_a - r}
+    &\iff \frac{d_a - r}{B - r\nu_{\min}} \le \mu^\star = (\nu_T^\star)^{-1} < \nu_0^{-1},
+\end{align}
+which directly implies $\nu_1^\star < \nu_0$ and~\eqref{eq:thm_null_comp}--\eqref{eq:thm_dual_cost}. \hfill $\blacksquare$
+
+\subsection{Proof of Proposition~\ref{prop:pullback_alignment}}
+\label{app:proof_prop2}
+
+Let $F_m(x) := x + \Delta\tau v_{\bar{\theta}}(s, \tau_m, x)$ so $\bar{a}_K = (\psi \circ F_{K-1} \circ \dots \circ F_{k+1})(\bar{x}_{k+1})$. Applying the chain rule backward from $J_{K-1} = \mathrm{D}\psi(\bar{x}_K) = \operatorname{diag}(1 - \bar{a}_K^2)$ gives
+\begin{align}
+    J_k(s, x_0) &= J_{k+1}(s, x_0)\!\left(I_{d_a} + \Delta\tau \frac{\partial v_{\bar{\theta}}(s, \tau_{k+1}, \bar{x}_{k+1})}{\partial \bar{x}_{k+1}}\right)
+    \implies p_{k,j} = J_k^\top g_{K,j} = \left(I_{d_a} + \Delta\tau \frac{\partial v_{\bar{\theta}}(s, \tau_{k+1}, \bar{x}_{k+1})}{\partial \bar{x}_{k+1}}\right)^{\!\top} p_{k+1, j},
+\end{align}
+verifying~\eqref{eq:adjoint_pullback}. Conditioned on $(s, x_0)$ with $\xi_k \sim \mathcal{N}\big(0, \Delta\tau D_k(s, x_0)\big)$,
+\begin{align}
+    \sum_{j=1}^{J} w_{k,j} \operatorname{Var}\!\big(g_{K,j}^\top J_k \xi_k \,\big|\, s, x_0\big)
+    &= \Delta\tau \sum_{j=1}^{J} w_{k,j} p_{k,j}^\top D_k(s, x_0) p_{k,j}
+    = \Delta\tau \operatorname{tr}\!\left(\sum_{j=1}^{J} w_{k,j} p_{k,j} p_{k,j}^\top D_k(s, x_0)\right) = \Delta\tau \operatorname{tr}\!\big(G_k D_k\big),
+\end{align}
+proving~\eqref{eq:prop_pullback_trace}. For $J = 1$ with $p_k = \|p_k\|_2 n_k$ and $\widetilde{D}_k = \nu_{T,k} I_{d_a} - (\nu_{T,k} - \nu_{N,k})\tilde{n}_k\tilde{n}_k^\top$,
+\begin{align}
+    \operatorname{Var}_{\widetilde{D}_k}\!\big(p_k^\top \xi_k \,\big|\, s, x_0\big) - \operatorname{Var}_{D_k^\star}\!\big(p_k^\top \xi_k \,\big|\, s, x_0\big)
+    &= \Delta\tau \|p_k\|_2^2 \, n_k^\top \Big[\nu_{T,k} I_{d_a} - (\nu_{T,k} - \nu_{N,k})\tilde{n}_k\tilde{n}_k^\top\Big] n_k - \Delta\tau \nu_{N,k}\|p_k\|_2^2 \nonumber \\
+    &= \Delta\tau \|p_k\|_2^2 \Big[\nu_{T,k} - (\nu_{T,k} - \nu_{N,k})\cos^2\vartheta_k - \nu_{N,k}\Big] \nonumber \\
+    &= \Delta\tau (\nu_{T,k} - \nu_{N,k}) \|p_k\|_2^2 \sin^2\vartheta_k \ge 0,
+\end{align}
+proving~\eqref{eq:prop_misalign_loss}. \hfill $\blacksquare$
+
+\subsection{Proof of Proposition~\ref{prop:path_kl_duality}}
+\label{app:proof_prop3}
+
+Fix $s \in \mathcal{S}$ and set $\Sigma_k := \Delta\tau D_k^\star(s, x_0) \succeq \Delta\tau\nu_{\min} I_{d_a} \succ 0$ and $\Delta x_k := x_{k+1} - x_k - \Delta\tau v_{\mathrm{ref}}(s, \tau_k, x_k)$. Because $\mathbb{Q}_\theta$ and $\mathbb{P}_D$ share $p_0$ and conditional Gaussian covariance $\Sigma_k$ given $x_{0:k}$, summing the step log-density ratios along $\Delta x_k = \Delta\tau \delta v_k + \sqrt{\Delta\tau}\, L_k \epsilon_k$ under $\mathbb{Q}_\theta$ yields
+\begin{align}
+    \log \frac{\mathrm{d}\mathbb{Q}_\theta}{\mathrm{d}\mathbb{P}_D}(x_{0:K})
+    &= \sum_{k=0}^{K-1} \left[-\frac{1}{2}(\Delta x_k - \Delta\tau \delta v_k)^\top \Sigma_k^{-1} (\Delta x_k - \Delta\tau \delta v_k) + \frac{1}{2}\Delta x_k^\top \Sigma_k^{-1} \Delta x_k\right] \nonumber \\
+    &= \frac{\Delta\tau}{2}\sum_{k=0}^{K-1} \delta v_k^\top (D_k^\star)^{-1} \delta v_k + \sqrt{\Delta\tau}\sum_{k=0}^{K-1} \delta v_k^\top L_k^{-1}\epsilon_k
+    = E_D(\theta; s, x_{0:K}) + M_K. \label{eq:app_girsanov}
+\end{align}
+Since $(D_k^\star)^{-1} \preceq \nu_{\min}^{-1} I_{d_a}$ and $\mathbb{E}_{\mathbb{Q}_\theta}[\|\delta v_k\|_2^2] < \infty$, we have $\mathbb{E}_{\mathbb{Q}_\theta}[E_D] < \infty$ and $\mathbb{E}_{\mathbb{Q}_\theta}[M_K] = 0$. Taking $\mathbb{Q}_\theta$-expectations in~\eqref{eq:app_girsanov} and applying the KL chain rule and bijection invariance under $\psi = \tanh$ gives
+\begin{align}
+    \mathrm{KL}(\pi_\theta \,\|\, \pi_{v_{\mathrm{ref}}, D})
+    &= \mathrm{KL}(\mathbb{Q}_{\theta, K} \,\|\, \mathbb{P}_{D, K})
+    \le \mathrm{KL}(\mathbb{Q}_\theta \,\|\, \mathbb{P}_D)
+    = \mathbb{E}_{\mathbb{Q}_\theta}\!\left[\log \frac{\mathrm{d}\mathbb{Q}_\theta}{\mathrm{d}\mathbb{P}_D}(x_{0:K})\right] = \mathbb{E}_{\mathbb{Q}_\theta}[E_D],
+\end{align}
+proving~\eqref{eq:prop_path_kl}. Finally, for any $h \in \mathcal{G}_{\mathbb{P}_D, \epsilon}$ in~\eqref{eq:dv_ambiguity_prelim} ($Z_h := \mathbb{E}_{\mathbb{P}_D}[e^h] \le e^\epsilon$) with tilted measure $\mathrm{d}\mathbb{P}_h := Z_h^{-1} e^h \mathrm{d}\mathbb{P}_D$, KL non-negativity gives
+\begin{align}
+    0 \le \mathrm{KL}(\mathbb{Q}_\theta \,\|\, \mathbb{P}_h)
+    &= \mathrm{KL}(\mathbb{Q}_\theta \,\|\, \mathbb{P}_D) + \log Z_h - \mathbb{E}_{\mathbb{Q}_\theta}[h]
+    \implies \mathbb{E}_{\mathbb{Q}_\theta}[h] \le \mathbb{E}_{\mathbb{Q}_\theta}[E_D] + \epsilon,
+\end{align}
+which is attained at $h^\star(x_{0:K}) := \log \frac{\mathrm{d}\mathbb{Q}_\theta}{\mathrm{d}\mathbb{P}_D}(x_{0:K}) + \epsilon \in \mathcal{G}_{\mathbb{P}_D, \epsilon}$ since $\log \mathbb{E}_{\mathbb{P}_D}[e^{h^\star}] = \log\big(e^\epsilon \int \mathrm{d}\mathbb{Q}_\theta\big) = \epsilon$. Substituting $\widetilde{R} = R - \alpha_E h$ proves~\eqref{eq:prop_dv_exact}. \hfill $\blacksquare$
+

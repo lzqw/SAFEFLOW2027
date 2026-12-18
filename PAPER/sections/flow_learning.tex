@@ -1,0 +1,150 @@
+\section{Endpoint-Aligned Flow Learning and Adaptation}
+\label{sec:flow_learning}
+
+Section~\ref{sec:allocation} specifies how a local risk Gram matrix shapes both exploration covariance and drift-update precision in action space. Realizing this principle in multi-step flow policies~\eqref{eq:flow_euler} requires answering two remaining questions: how to align intermediate step-$k$ diffusion with terminal executed risk across nonlinear suffix transport, and how to optimize and adapt the flow policy without explicit marginal action densities.
+
+\subsection{Prior-Conditioned Nominal Suffix and Adjoint Pullback}
+\label{subsec:pullback}
+
+In the Euler--Maruyama recursion~\eqref{eq:flow_euler}, the step-$k$ stochastic perturbation $\sqrt{\Delta\tau}\, D_k^{1/2}\epsilon_k$ enters at latent site $x_{k+1}$ and is subsequently transformed by velocity steps $m = k+1, \dots, K-1$ and terminal squashing $\psi(x_K) = \tanh(x_K)$ before acting on the environment. Applying raw action-space gradients directly at $x_{k+1}$ ignores the rotation and scaling induced by this nonlinear suffix.
+
+To capture mode-dependent suffix geometry while keeping the metric independent of the actively updated actor parameters $\theta$, we roll out a deterministic \emph{prior-conditioned nominal trajectory} $\bar{x}_{0:K}$ starting from the sampled prior particle $\bar{x}_0 = x_0 \sim p_0$ (with $\sigma_0^2 \le \nu_{\min}$ so exploration randomness is governed by the controlled diffusion steps) under a frozen target velocity field $v_{\bar{\theta}}$:
+\begin{equation}
+\label{eq:nominal_rollout}
+    \bar{x}_{k+1} = \bar{x}_k + \Delta\tau \, v_{\bar{\theta}}(s, \tau_k, \bar{x}_k), \quad k = 0, \dots, K-1,
+\end{equation}
+producing the nominal terminal action $\bar{a}_K := \psi(\bar{x}_K) = \tanh(\bar{x}_K)$. Conditioning on $x_0$ allows distinct prior draws to probe distinct trajectory branches, whereas freezing $\bar{\theta}$ prevents the actor from distorting its own regularization geometry.
+
+Let $J_k(s, x_0) := \frac{\partial \bar{a}_K}{\partial \bar{x}_{k+1}} \in \mathbb{R}^{d_a \times d_a}$ denote the Jacobian of the nominal suffix mapping from noise site $\bar{x}_{k+1}$ to $\bar{a}_K$, and let $g_{K,j}(s, x_0) := \nabla_a h_j(s, \bar{a}_K) \in \mathbb{R}^{d_a}$ be the terminal risk gradient of channel $j \in \{1, \dots, J\}$. Pulling $g_{K,j}$ back through the suffix defines the endpoint-aligned sensitivity $p_{k,j}(s, x_0) := J_k(s, x_0)^\top g_{K,j}(s, x_0)$, obtained across all $K$ steps in $O(K)$ time via one reverse-mode discrete adjoint recursion:
+\begin{equation}
+\label{eq:adjoint_pullback}
+\begin{aligned}
+    p_{K-1, j} &= \operatorname{diag}\!\big(1 - \bar{a}_K^2\big) g_{K, j}, \\
+    p_{k, j} &= \left(I_{d_a} + \Delta\tau \frac{\partial v_{\bar{\theta}}(s, \tau_{k+1}, \bar{x}_{k+1})}{\partial \bar{x}_{k+1}}\right)^{\!\top} p_{k+1, j},
+\end{aligned}
+\end{equation}
+for $k = K-2, \dots, 0$. Weighting $\{p_{k,j}\}_{j=1}^{J}$ by consensus-gated coefficients $w_{k,j} \ge 0$ (Section~\ref{subsec:offpolicy_impl}) yields the step-$k$ pullback risk Gram matrix and allocated covariance via~\eqref{eq:alloc_opt}:
+\begin{equation}
+\label{eq:step_gram_alloc}
+    G_k(s, x_0) := \sum_{j=1}^{J} w_{k,j} \, p_{k,j} p_{k,j}^\top, \quad D_k^\star(s, x_0) := \mathcal{D}_\eta\!\big(G_k(s, x_0)\big).
+\end{equation}
+
+\begin{proposition}[Endpoint Variance Alignment and Misalignment Loss]
+\label{prop:pullback_alignment}
+Along $\bar{x}_{0:K}$ in~\eqref{eq:nominal_rollout}, let $\delta h_{K,j}^{\mathrm{lin}} := \sum_{k=0}^{K-1} g_{K,j}^\top J_k(s, x_0)\xi_k$ be the linearized terminal risk fluctuation induced by independent zero-mean perturbations $\xi_k \sim \mathcal{N}\big(0, \Delta\tau D_k(s, x_0)\big)$. Then:
+\begin{enumerate}
+    \item \emph{Exact Suffix Variance Representation:} With $G_k(s, x_0)$ in~\eqref{eq:step_gram_alloc},
+    \begin{equation}
+    \label{eq:prop_pullback_trace}
+        \sum_{j=1}^{J} w_{k,j} \operatorname{Var}\!\big(g_{K,j}^\top J_k \xi_k \,\big|\, s, x_0\big) = \Delta\tau \operatorname{tr}\!\big(G_k(s, x_0) D_k(s, x_0)\big).
+    \end{equation}
+    \item \emph{Directional Misalignment Penalty:} For $J = 1$ with $p_k := J_k^\top g_K \neq 0$ and unit pullback normal $n_k := p_k / \|p_k\|_2$, let $\widetilde{D}_k := \nu_{N,k}\tilde{n}_k\tilde{n}_k^\top + \nu_{T,k}(I_{d_a} - \tilde{n}_k\tilde{n}_k^\top)$ share the eigenvalues $0 < \nu_{N,k} < \nu_{T,k}$ of $D_k^\star$ along any unit vector $\tilde{n}_k$ at angle $\vartheta_k := \arccos(|\tilde{n}_k^\top n_k|) \in [0, \frac{\pi}{2}]$. The excess linearized terminal risk variance from step $k$ is
+    \begin{equation}
+    \label{eq:prop_misalign_loss}
+        \operatorname{Var}_{\widetilde{D}_k}\!\big(p_k^\top \xi_k \,\big|\, s, x_0\big) - \operatorname{Var}_{D_k^\star}\!\big(p_k^\top \xi_k \,\big|\, s, x_0\big) = \Delta\tau (\nu_{T,k} - \nu_{N,k}) \|p_k\|_2^2 \sin^2\vartheta_k \ge 0,
+    \end{equation}
+    vanishing if and only if $\tilde{n}_k \tilde{n}_k^\top = n_k n_k^\top$ ($\vartheta_k = 0$).
+\end{enumerate}
+\end{proposition}
+
+\subsection{Shared-Geometry Relative Path Energy for Learning and Adaptation}
+\label{subsec:path_energy}
+
+To optimize the flow policy without explicit marginal densities, we pair the controlled process $\mathbb{Q}_\theta(\cdot \mid s)$ with a generalized reference process $\mathbb{P}_D(\cdot \mid s)$ sharing the same prior $x_0 \sim p_0$, allocated covariance $D_k^\star(s, x_0)$, and symmetric square root $L_k(s, x_0) := \big(D_k^\star(s, x_0)\big)^{1/2}$:
+\begin{equation}
+\label{eq:shared_bridge}
+\begin{aligned}
+    \mathbb{P}_D &: \; x_{k+1} = x_k + \Delta\tau \, v_{\mathrm{ref}}(s, \tau_k, x_k) + \sqrt{\Delta\tau}\, L_k(s, x_0)\epsilon_k, \\
+    \mathbb{Q}_\theta &: \; x_{k+1} = x_k + \Delta\tau \, v_\theta(s, \tau_k, x_k) + \sqrt{\Delta\tau}\, L_k(s, x_0)\epsilon_k,
+\end{aligned}
+\end{equation}
+where $v_{\mathrm{ref}}: \mathcal{S} \times [0, 1] \times \mathbb{R}^{d_a} \to \mathbb{R}^{d_a}$ is a fixed reference drift inducing terminal reference action measure $\pi_{v_{\mathrm{ref}}, D}(\cdot \mid s) := \psi_\# \mathbb{P}_{D, K}(\cdot \mid s)$. For $J = 1$, $L_k \epsilon_k = \sqrt{\nu_{T,k}^\star}\epsilon_k + (\sqrt{\nu_{N,k}^\star} - \sqrt{\nu_{T,k}^\star})(n_k^\top \epsilon_k)n_k$ requires only $O(d_a)$ inner products without matrix factorization. Writing the relative drift $\delta v_k := v_\theta(s, \tau_k, x_k) - v_{\mathrm{ref}}(s, \tau_k, x_k)$, we define the \emph{shared-geometry relative path energy}:
+\begin{equation}
+\label{eq:relative_path_energy}
+    E_D(\theta; s, x_{0:K}) := \frac{\Delta\tau}{2} \sum_{k=0}^{K-1} \delta v_k^\top \big(D_k^\star(s, x_0)\big)^{-1} \delta v_k.
+\end{equation}
+
+Choosing $v_{\mathrm{ref}}$ unifies both operational regimes from Section~\ref{subsec:cmdp}:
+\begin{itemize}
+    \item \emph{Online Safe Learning ($v_{\mathrm{ref}} \equiv 0$):} Penalizing $E_D$ regularizes $\mathbb{Q}_\theta$ toward a zero-drift risk-shaped diffusion bridge, curbing hazard-normal excursions while retaining tangential multimodal exploration.
+    \item \emph{Few-Shot Safe Adaptation ($v_{\mathrm{ref}} = v_{\mathrm{pre}}$):} Setting $v_{\mathrm{ref}}$ to a frozen pretrained velocity field $v_{\mathrm{pre}}$ penalizes departures from $\pi_{v_{\mathrm{pre}}, D}$ under the current risk geometry $D_k^\star$: by Theorem~\ref{thm:allocation_properties}, drift changes along active risk normals face higher resistance $(\nu_{1,k}^\star)^{-1} > \nu_0^{-1}$, while adaptation in $\ker(G_k)$ incurs lower cost $\mu_k^\star < \nu_0^{-1}$.
+\end{itemize}
+
+\begin{proposition}[Path Relative Entropy and Exact Variational Duality]
+\label{prop:path_kl_duality}
+Fix $s \in \mathcal{S}$ and suppress $s$ in the measures. Because $D_k^\star(s, x_0) \succeq \nu_{\min} I_{d_a} \succ 0$ depends only on $(s, x_0)$ and frozen target parameters, whenever $\mathbb{E}_{\mathbb{Q}_\theta}[\|\delta v_k\|_2^2] < \infty$ for all $k$:
+\begin{enumerate}
+    \item Expected relative path energy equals path-space KL divergence and upper-bounds terminal action KL divergence:
+    \begin{equation}
+    \label{eq:prop_path_kl}
+        \mathrm{KL}(\pi_\theta \,\|\, \pi_{v_{\mathrm{ref}}, D}) = \mathrm{KL}(\mathbb{Q}_{\theta, K} \,\|\, \mathbb{P}_{D, K}) \le \mathrm{KL}(\mathbb{Q}_\theta \,\|\, \mathbb{P}_D) = \mathbb{E}_{\mathbb{Q}_\theta}[E_D].
+    \end{equation}
+    \item For any $\mathbb{Q}_\theta$-integrable path return $R(x_{0:K})$, $\alpha_E > 0$, and ambiguity set $\mathcal{U}_{\mathbb{P}_D, \epsilon}(R)$ defined as in~\eqref{eq:dv_ambiguity_prelim} around $\mathbb{P}_D$,~\eqref{eq:dv_bound_prelim} holds with equality:
+    \begin{equation}
+    \label{eq:prop_dv_exact}
+        \inf_{\widetilde{R} \in \mathcal{U}_{\mathbb{P}_D, \epsilon}(R)} \mathbb{E}_{\mathbb{Q}_\theta}[\widetilde{R}] = \mathbb{E}_{\mathbb{Q}_\theta}[R] - \alpha_E\big(\mathbb{E}_{\mathbb{Q}_\theta}[E_D] + \epsilon\big).
+    \end{equation}
+\end{enumerate}
+\end{proposition}
+
+\emph{Scope Remark:} Propositions~\ref{prop:pullback_alignment}--\ref{prop:path_kl_duality} characterize linearized suffix risk propagation along frozen nominal trajectories and path-space relative entropy under shared diffusion $D_k^\star$; behavior under large nonlinear shifts and terminal saturation is evaluated in the empirical study.
+
+\subsection{Consensus-Gated Risk Heads and Off-Policy Optimization}
+\label{subsec:offpolicy_impl}
+
+To estimate risk geometry online from a replay buffer $\mathcal{D}$ of transitions $(s_t, a_t, r_t, c_t, s_{t+1}, d_t)$ ($d_t \in \{0, 1\}$ denoting episode termination) \cite{equilibrium_feasible_uncertain,offpolicy_primal_dual}, we combine supervised margin heads with off-policy primal--dual updates:
+
+\paragraph{Calibrated Twin Risk Heads and Consensus Gating}
+For each risk channel $j \in \{1, \dots, J\}$ ($J = 1$ for single aggregate cost tasks), two independently initialized smooth (`SiLU`) networks $\{f_{\psi_{j,m}}(s, a)\}_{m=1}^{2}$ are trained strictly on executed safety outcomes $y_{t,j}^{\mathrm{exec}}$. Under binary violation costs $c_{t,j} \in \{0, 1\}$, we minimize binary cross-entropy against $y_{t,j}^{\mathrm{exec}} = \mathbb{I}(c_{t,j} > 0)$ and calibrate margins at tolerated violation probability $p_{\mathrm{tol}, j} \in (0, 1)$ via $h_{j,m}(s, a) := f_{\psi_{j,m}}(s, a) - \log\!\big(p_{\mathrm{tol}, j}/(1 - p_{\mathrm{tol}, j})\big)$. Using slow exponential-moving-average (EMA) target parameters $\bar{\psi}_{j,m}$, we pull back twin sensitivities $p_{k,j}^{(1)}, p_{k,j}^{(2)}$ via~\eqref{eq:adjoint_pullback}, set $\bar{p}_{k,j} := \frac{1}{2}(p_{k,j}^{(1)} + p_{k,j}^{(2)})$ and $\bar{h}_j := \frac{1}{2}\big(h_{j,1}(s, \bar{a}_K) + h_{j,2}(s, \bar{a}_K)\big)$, and compute
+\begin{equation}
+\label{eq:consensus_gate}
+\begin{aligned}
+    c_{k,j} &:= \max\!\left\{0,
+      \frac{\langle p_{k,j}^{(1)},p_{k,j}^{(2)}\rangle}
+      {\|p_{k,j}^{(1)}\|_2\|p_{k,j}^{(2)}\|_2+\varepsilon_c}\right\},\\
+    w_{k,j} &:= \beta(N)\,c_{k,j}\,
+      \sigma\!\left(\frac{\bar h_j}{\tau_h}\right).
+\end{aligned}
+\end{equation}
+with small constant $\varepsilon_c > 0$, linear warmup factor $\beta(N) \in [0, 1]$ over interaction step $N$, logistic sigmoid $\sigma(z) := (1 + e^{-z})^{-1}$, and gate temperature $\tau_h > 0$. Defining $G_k(s, x_0) = \sum_{j=1}^{J} w_{k,j} \bar{p}_{k,j} \bar{p}_{k,j}^\top$ ensures that in safe free space ($\bar{h}_j \ll 0$) or under-explored states where twin gradients disagree ($c_{k,j} \to 0$), $G_k \to 0$ and $\mathcal{D}_\eta(G_k)$ smoothly reverts unreliable directional bias to $D_0$.
+
+\paragraph{Off-Policy Actor--Critic and Dual Updates}
+We train twin reward critics $\{Q_{R,\phi_i}\}_{i=1}^{2}$ and cost critics $\{Q_{C,\chi_i}\}_{i=1}^{2}$ (EMA targets $\bar{\phi}_i, \bar{\chi}_i$) against targets $y_t^R = r_t + \gamma(1 - d_t)\big(\min_{i=1,2} Q_{R,\bar{\phi}_i}(s_{t+1}, a'_K) - \alpha_E E'_D\big)$ and $y_t^C = c_t + \gamma_C(1 - d_t)\max_{i=1,2} Q_{C,\bar{\chi}_i}(s_{t+1}, a'_K)$, where $(a'_K, E'_D)$ are rolled out under $v_{\bar{\theta}}$. Detaching $\big(L_k, (D_k^\star)^{-1}\big)$ via the stop-gradient operator $\operatorname{sg}(\cdot)$, the actor minimizes
+\begin{equation}
+\label{eq:actor_loss}
+    \begin{aligned}
+    \mathcal{L}_\pi(\theta)
+      := \mathbb{E}_{s,x_{0:K}}\Big[&
+      \alpha_E E_{\operatorname{sg}(D^\star)}(\theta;s,x_{0:K})
+      - \min_{i=1,2}Q_{R,\phi_i}(s,a_K)\\
+      &+ \lambda_C\max_{i=1,2}Q_{C,\chi_i}(s,a_K)\Big],
+    \end{aligned}
+\end{equation}
+where the expectation is over $s\sim\mathcal{D}$ and $x_{0:K}\sim\mathbb{Q}_\theta$, with $a_K=\tanh(x_K)$. Dual temperature $\alpha_E > 0$ tracks target energy budget $\bar{E}_{\mathrm{targ}} > 0$ by minimizing $\mathcal{L}(\log\alpha_E) = -\log\alpha_E \cdot \operatorname{sg}\big(\mathbb{E}[E_D] - \bar{E}_{\mathrm{targ}}\big)$, and safety multiplier $\lambda_C \ge 0$ updates against cost budget $d_C$ \cite{offpolicy_primal_dual,safety_through_feedback}, as summarized in Algorithm~\ref{alg:safeflow_ea}.
+
+\begin{algorithm}[t]
+\caption{SAFEFLOW-EA: Online Learning and Adaptation}
+\label{alg:safeflow_ea}
+\begin{algorithmic}[1]
+\Require Horizon $K$ ($\Delta\tau = 1/K$), budget $B = d_a\nu_0$, floor $\nu_{\min} = \rho_{\min}\nu_0$, weight $\eta$, target energy $\bar{E}_{\mathrm{targ}}$, cost limit $d_C$, reference drift $v_{\mathrm{ref}}$ ($0$ or $v_{\mathrm{pre}}$).
+\State Initialize flow net $v_\theta$, critics $\{Q_{R,\phi_i}, Q_{C,\chi_i}\}_{i=1}^{2}$, twin risk heads $\{f_{\psi_{j,m}}\}$, EMA targets $(\bar{\theta}, \bar{\phi}, \bar{\chi}, \bar{\psi})$, duals $(\log\alpha_E, \lambda_C)$, buffer $\mathcal{D}$.
+\For{each interaction step $t = 0, 1, \dots$}
+    \State Draw $x_0 \sim \mathcal{N}(0, \sigma_0^2 I_{d_a})$; roll out nominal suffix $\bar{x}_{0:K}$ and $\bar{a}_K = \tanh(\bar{x}_K)$ under $v_{\bar{\theta}}$ via~\eqref{eq:nominal_rollout}.
+    \State Compute pullback sensitivities $\{p_{0:K-1, j}^{(m)}\}$ in $O(K)$ via reverse-mode adjoint pass~\eqref{eq:adjoint_pullback}.
+    \For{$k = 0$ to $K - 1$}
+        \State Form consensus-gated $G_k(s_t, x_0)$ via~\eqref{eq:consensus_gate} and allocate $D_k^\star = \mathcal{D}_\eta(G_k)$ via~\eqref{eq:spectral_sol} or~\eqref{eq:rank1_closed_form}.
+        \State Draw $\epsilon_k \sim \mathcal{N}(0, I_{d_a})$; set $x_{k+1} = x_k + \Delta\tau v_\theta(s_t, \tau_k, x_k) + \sqrt{\Delta\tau}\operatorname{sg}(L_k)\epsilon_k$.
+    \EndFor
+    \State Execute $a_t = \tanh(x_K)$, observe $(r_t, c_t, s_{t+1}, d_t)$, and store transition in $\mathcal{D}$.
+    \If{update step}
+        \State Sample minibatch from $\mathcal{D}$; update risk heads $\{f_{\psi_{j,m}}\}$ on executed labels $y^{\mathrm{exec}}$ and critics $(Q_R, Q_C)$.
+        \State Recompute detached $\big(L_k, (D_k^\star)^{-1}\big)$ on batch states; update $\theta$ via~\eqref{eq:actor_loss}, $\log\alpha_E$, $\lambda_C$, and EMA targets.
+    \EndIf
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+
+
+
+

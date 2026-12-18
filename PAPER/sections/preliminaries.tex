@@ -1,0 +1,82 @@
+\section{Preliminaries}
+\label{sec:preliminaries}
+
+\subsection{Constrained Reinforcement Learning and Problem Regimes}
+\label{subsec:cmdp}
+
+We formulate safe embodied control as an infinite-horizon discounted Constrained Markov Decision Process (CMDP) \cite{altman1999constrained} $\mathcal{M} = (\mathcal{S}, \mathcal{A}, P, r, c, \rho_0, \gamma, \gamma_C, d_C)$, with continuous state space $\mathcal{S} \subseteq \mathbb{R}^{d_s}$ of dimension $d_s$, bounded action space $\mathcal{A} := (-1, 1)^{d_a}$ of dimension $d_a \ge 2$, initial state distribution $\rho_0$, and Markovian transition kernel $P(s_{t+1} \mid s_t, a_t)$. The bounded functions $r: \mathcal{S} \times \mathcal{A} \to \mathbb{R}$ and $c: \mathcal{S} \times \mathcal{A} \to [0, \infty)$ quantify immediate task reward and non-negative safety violation cost, $\gamma, \gamma_C \in (0, 1)$ are their discount factors, and $d_C \ge 0$ prescribes the maximum permissible cumulative cost.
+
+At each discrete step $t \in \{0, 1, \dots\}$, a stationary stochastic policy $\pi_\theta(\cdot \mid s_t)$ parameterized by $\theta \in \Theta \subseteq \mathbb{R}^{d_\theta}$ samples $a_t \sim \pi_\theta(\cdot \mid s_t)$ to solve
+\begin{equation}
+\label{eq:cmdp_obj}
+\begin{aligned}
+    \max_{\theta \in \Theta} \quad & J_R(\pi_\theta) := \mathbb{E}_{\pi_\theta}\!\left[\sum_{t=0}^{\infty} \gamma^t r(s_t, a_t)\right] \\
+    \text{s.t.} \quad & J_C(\pi_\theta) := \mathbb{E}_{\pi_\theta}\!\left[\sum_{t=0}^{\infty} \gamma_C^t c(s_t, a_t)\right] \le d_C,
+\end{aligned}
+\end{equation}
+where $\mathbb{E}_{\pi_\theta}[\cdot]$ averages over trajectories induced by $\rho_0$, $P$, and $\pi_\theta$. For any stationary policy $\pi$, its state--action reward and cost value functions are
+\begin{equation}
+\label{eq:q_functions}
+\begin{aligned}
+    Q_R^{\pi}(s, a) &:= \mathbb{E}_{\pi}\!\left[\sum_{t=0}^{\infty} \gamma^t r(s_t, a_t) \,\middle|\, s_0 = s, a_0 = a\right], \\
+    Q_C^{\pi}(s, a) &:= \mathbb{E}_{\pi}\!\left[\sum_{t=0}^{\infty} \gamma_C^t c(s_t, a_t) \,\middle|\, s_0 = s, a_0 = a\right].
+\end{aligned}
+\end{equation}
+We address two regimes under~\eqref{eq:cmdp_obj}: (i) \emph{online safe learning from scratch} in $\mathcal{M}$ without policy initialization, and (ii) \emph{few-shot safe adaptation}, where a trainable copy of a pretrained policy $\pi_{\mathrm{pre}}$ from a source domain is adapted---with the original policy held fixed as a reference---within a limited interaction budget to a shifted target CMDP $\widetilde{\mathcal{M}}$ while respecting $d_C$.
+
+\subsection{Relative-Entropy Regularization and Variational Duality}
+\label{subsec:rel_entropy}
+
+For two probability measures $\mu, \nu$ on a measurable space $\mathcal{X}$, the Kullback--Leibler (KL) divergence of $\mu$ from $\nu$ is
+\begin{equation}
+\label{eq:kl_def}
+    \mathrm{KL}(\mu \,\|\, \nu) :=
+    \begin{cases}
+        \displaystyle\int_{\mathcal{X}} \log\!\left(\frac{\mathrm{d}\mu}{\mathrm{d}\nu}(u)\right) \mu(\mathrm{d}u), & \text{if } \mu \ll \nu, \\[8pt]
+        +\infty, & \text{otherwise},
+    \end{cases}
+\end{equation}
+where $\mu \ll \nu$ denotes absolute continuity and $\frac{\mathrm{d}\mu}{\mathrm{d}\nu}$ is the Radon--Nikodym derivative. Given a reference action law $\pi_{\mathrm{ref}}(\cdot \mid s)$ and temperature $\alpha_E > 0$, penalizing $\alpha_E \mathrm{KL}\big(\pi_\theta(\cdot \mid s) \,\|\, \pi_{\mathrm{ref}}(\cdot \mid s)\big)$ controls departures from $\pi_{\mathrm{ref}}$; when $\pi_{\mathrm{ref}}(\cdot \mid s)$ is uniform on $\mathcal{A}$, $\mathrm{KL}\big(\pi_\theta(\cdot \mid s) \,\|\, \pi_{\mathrm{ref}}(\cdot \mid s)\big) = -\mathcal{H}\big(\pi_\theta(\cdot \mid s)\big) + d_a \log 2$, recovering standard maximum-entropy RL \cite{eysenbach2022maxent} with differential Shannon entropy $\mathcal{H}(\pi_\theta(\cdot \mid s)) := -\int_{\mathcal{A}} \pi_\theta(a \mid s)\log\pi_\theta(a \mid s)\,\mathrm{d}a$.
+
+Via Donsker--Varadhan variational duality \cite{eysenbach2022maxent,petersen2000minimax}, relative entropy also quantifies worst-case return robustness. For any $\mu$-integrable return functional $R: \mathcal{X} \to \mathbb{R}$ and perturbation radius $\epsilon \ge 0$, define the ambiguity set centered at $\nu$:
+\begin{equation}
+\label{eq:dv_ambiguity_prelim}
+\begin{aligned}
+    \mathcal{U}_{\nu, \epsilon}(R) &:= \big\{\widetilde{R} = R - \alpha_E h : h \in \mathcal{G}_{\nu, \epsilon}\big\}, \\
+    \mathcal{G}_{\nu, \epsilon} &:= \big\{h: \mathcal{X} \to \mathbb{R} \text{ measurable} : \log \mathbb{E}_{\nu}[e^{h}] \le \epsilon\big\}.
+\end{aligned}
+\end{equation}
+Whenever $\mathrm{KL}(\mu \,\|\, \nu) < \infty$, variational duality yields
+\begin{equation}
+\label{eq:dv_bound_prelim}
+    \inf_{\widetilde{R} \in \mathcal{U}_{\nu, \epsilon}(R)} \mathbb{E}_{\mu}\big[\widetilde{R}\big] \ge \mathbb{E}_{\mu}\big[R\big] - \alpha_E \big(\mathrm{KL}(\mu \,\|\, \nu) + \epsilon\big),
+\end{equation}
+holding with equality when $\mu$ and $\nu$ are mutually absolutely continuous. Because $\nu$ shapes $\mathcal{U}_{\nu, \epsilon}(R)$, an isotropic reference is rotation-invariant at fixed state and encodes no preferred safety direction.
+
+\subsection{Stochastic Flow Policies and Likelihood-Free Path Energy}
+\label{subsec:flow_prelim}
+
+To represent multimodal action laws, a $K$-step discretized stochastic flow policy \cite{lipman2023flow,flac2026} ($K \in \mathbb{N}$, step size $\Delta\tau := 1/K$, pseudo-time $\tau_k := k\Delta\tau$ for $k = 0, \dots, K-1$, and $\tau_K := 1$) samples $x_0 \sim p_0 := \mathcal{N}(0, \sigma_0^2 I_{d_a})$ ($\sigma_0^2 > 0$, identity $I_{d_a}$) and evolves $x_{0:K} := (x_0, \dots, x_K) \in \mathbb{R}^{(K+1)d_a}$ via
+\begin{equation}
+\label{eq:flow_euler}
+    x_{k+1} = x_k + \Delta\tau \, v_\theta(s, \tau_k, x_k) + \sqrt{\Delta\tau} \, D_k^{1/2} \epsilon_k,
+\end{equation}
+where $v_\theta: \mathcal{S} \times [0, 1] \times \mathbb{R}^{d_a} \to \mathbb{R}^{d_a}$ is the learnable drift field, $\{\epsilon_k\}_{k=0}^{K-1}$ are i.i.d.\ $\mathcal{N}(0, I_{d_a})$ vectors independent of $(s, x_0)$, and $D_k \in \mathbb{S}_{++}^{d_a}$ is the step-$k$ diffusion covariance with symmetric square root $D_k^{1/2} \in \mathbb{S}_{++}^{d_a}$ (letting $\mathbb{S}^{d_a}$, $\mathbb{S}_{+}^{d_a}$, and $\mathbb{S}_{++}^{d_a}$ denote symmetric, positive semidefinite $\succeq 0$, and positive definite $\succ 0$ matrices). The terminal latent $x_K$ maps to $\mathcal{A}$ through the elementwise bijection
+\begin{equation}
+\label{eq:tanh_squash}
+    a = \psi(x_K) := \tanh(x_K),
+\end{equation}
+with diagonal Jacobian $\mathrm{D}\psi(x_K) = \operatorname{diag}\big(1 - \tanh^2(x_K)\big) \in \mathbb{S}_{++}^{d_a}$. Denoting by $\mathbb{Q}_\theta(\cdot \mid s)$ the joint path measure of~\eqref{eq:flow_euler} and $\mathbb{Q}_{\theta, K}(\cdot \mid s)$ its $x_K$-marginal, the executed policy is the pushforward measure $\pi_\theta(\cdot \mid s) := \psi_\# \mathbb{Q}_{\theta, K}(\cdot \mid s)$.
+
+Because marginalizing over $K$ stochastic steps leaves $\log\pi_\theta(a \mid s)$ intractable, FLAC \cite{flac2026} fixes an isotropic covariance $D_k = D_0 := \nu_0 I_{d_a}$---where $\nu_0 := B / d_a > 0$ splits a total trace budget $B := \operatorname{tr}(D_0) > 0$ equally across dimensions---and introduces the zero-drift reference process $\mathbb{P}_{\mathrm{iso}}(\cdot \mid s)$ ($x_{k+1} = x_k + \sqrt{\Delta\tau\,\nu_0}\,\epsilon_k$, terminal action law $\pi_{\mathrm{iso}}(\cdot \mid s) := \psi_\# \mathbb{P}_{\mathrm{iso}, K}(\cdot \mid s)$). Whenever $\mathbb{E}_{\mathbb{Q}_\theta}[\|v_\theta(s, \tau_k, x_k)\|_2^2 \mid s] < \infty$ for all $k$, suppressing $s$ at fixed state and writing $v_k := v_\theta(s, \tau_k, x_k)$ yields via the KL chain rule, data processing inequality, and bijection invariance under $\psi$:
+\begin{equation}
+\label{eq:flac_energy_bound}
+\begin{aligned}
+    \mathrm{KL}(\pi_\theta \,\|\, \pi_{\mathrm{iso}}) = \mathrm{KL}(\mathbb{Q}_{\theta, K} \,\|\, \mathbb{P}_{\mathrm{iso}, K})
+    &\le \mathrm{KL}(\mathbb{Q}_\theta \,\|\, \mathbb{P}_{\mathrm{iso}}) \\
+    &= \frac{\Delta\tau}{2\nu_0} \sum_{k=0}^{K-1} \mathbb{E}_{\mathbb{Q}_\theta}\!\big[\|v_k\|_2^2\big].
+\end{aligned}
+\end{equation}
+
+For safety-critical control,~\eqref{eq:flac_energy_bound} exhibits two structural limitations: $D_0$ and $\nu_0^{-1} I_{d_a}$ treat collision-sensitive and risk-neutral directions identically in both exploration and drift penalty, and penalizing $\|v_k\|_2^2$ pulls updates toward zero drift rather than a pretrained velocity field during adaptation.
+

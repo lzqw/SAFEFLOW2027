@@ -2,18 +2,26 @@
 \usepackage[T1]{fontenc}
 \usepackage{amsmath,amssymb,amsthm}
 \usepackage{cite}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta}
-\newtheorem{proposition}{Proposition}\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{theorem}{Theorem}
 \title{SAFEFLOW-EA}
 \author{}
+\setlength{\emergencystretch}{2em}
 \begin{document}
 \maketitle
 \input{sections/introduction}
 \input{sections/preliminaries}
 \input{sections/allocation}
+\input{sections/flow_learning}
 \bibliographystyle{IEEEtran}
 \bibliography{references}
+\clearpage
+\onecolumn
+\input{sections/appendix_proofs}
 \end{document}
 
 
